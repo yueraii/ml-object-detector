@@ -10,7 +10,6 @@ module.exports = async function detectionsHandler(req, res) {
   const endpoint = `${url.replace(/\/$/, "")}/rest/v1/detections`;
   const headers = {
     apikey: key,
-    Authorization: `Bearer ${key}`,
     "Content-Type": "application/json",
   };
 
