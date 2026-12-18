@@ -221,8 +221,7 @@ async function loopCamera() {
     }
     const dt = (performance.now() - t0).toFixed(1);
     $("inference-time").textContent = `Inference time: ${dt} ms`;
-    const finalBoxes = suppressOverlaps(boxes);
-    display(finalBoxes);
+    display(boxes);
   }
   if (camLoop) requestAnimationFrame(loopCamera);
 }
@@ -242,7 +241,7 @@ $("detect").addEventListener("click", async () => {
       boxes.push(...await Detector.run(photo, model, Number($("confidence").value) / 100));
     }
     const elapsed = (performance.now() - t0).toFixed(1);
-    const boxes.sort((a, b) => b.score - a.score);
+    boxes.sort((a, b) => b.score - a.score);
     display(boxes);
     $("inference-time").textContent = `Inference time: ${elapsed} ms (local browser WASM)`;
     $("status").textContent = boxes.length ? "Detection complete." : "No objects met this threshold.";
