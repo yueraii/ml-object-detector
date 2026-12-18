@@ -1,36 +1,192 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10392f"><link rel="icon" href="data:,">
-  <title>Photo detector</title><link rel="stylesheet" href="/style.css">
-  <script defer src="/vendor/ort.wasm.min.js"></script>
-  <script defer src="/detector.js"></script><script defer src="/app.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ML Object Detector</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
-  <header><div class="mast"><span class="mark" aria-hidden="true">▣</span><span>Computer vision lab</span></div></header>
-  <main>
-    <h1>Photo detector</h1>
-    <p class="intro">Select a photo to locate objects and read their confidence scores.</p>
-    <div class="workbench">
-      <section class="tools" aria-label="Image and detector controls">
-        <label for="detector">Detector</label><select id="detector" disabled></select>
-        <label for="photo">Your photo</label>
-        <input type="file" id="photo" accept="image/jpeg,image/png,image/webp">
-        <p class="small" id="file-name">JPG, PNG or WebP</p>
-        <p class="label">Try a sample</p>
-        <div id="samples" class="samples"></div>
-        <label for="confidence" class="threshold">Confidence threshold <output id="threshold">25%</output></label>
-        <input type="range" id="confidence" min="5" max="95" step="5" value="25">
-        <button id="detect" class="primary" disabled>Detect objects</button>
-        <p class="status" id="status" role="status" aria-live="polite">Loading detectors…</p>
-      </section>
-      <section class="viewer" aria-label="Preview and detections">
-        <div class="preview" id="preview"><p id="empty">Your photo will appear here.</p><canvas id="result" hidden aria-label="Photo with detection boxes"></canvas></div>
-        <div class="results"><div class="result-heading"><h2>Detections</h2><span id="count">0 objects</span></div><ul id="list"></ul></div>
-      </section>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <strong>ML Object Detector</strong>
     </div>
-    <footer>Photos are processed in this browser.<a href="/credits.html">Photo and software credits</a></footer>
+    <nav class="nav-tabs" id="nav-tabs">
+      <button type="button" data-tab="dashboard" class="active">Dashboard</button>
+      <button type="button" data-tab="detector">Detector</button>
+      <button type="button" data-tab="history">History</button>
+      <button type="button" data-tab="analytics">Analytics</button>
+      <button type="button" data-tab="models">Models</button>
+      <button type="button" data-tab="account" id="nav-account">Account</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel active">
+      <h1>System Dashboard</h1>
+      <p class="subtitle">Three-model YOLO11 object detection platform powered by ONNX Runtime Web, Vercel, and Supabase.</p>
+      <div class="stats-grid">
+        <div class="stat-card"><span>Active Models</span><strong id="stat-models">3</strong></div>
+        <div class="stat-card"><span>Total Saved Detections</span><strong id="stat-detections">0</strong></div>
+        <div class="stat-card"><span>Feedback Reports</span><strong id="stat-feedback">0</strong></div>
+        <div class="stat-card"><span>Signed-in Role</span><strong id="stat-role">Guest</strong></div>
+      </div>
+      <div class="card-grid" id="dashboard-model-cards"></div>
+    </section>
+
+    <!-- TAB 2: DETECTOR -->
+    <section id="tab-detector" class="tab-panel">
+      <h1>Photo &amp; Camera Detector</h1>
+      <div class="detector-layout">
+        <aside class="panel controls-panel">
+          <label for="detector">Detector</label>
+          <select id="detector"></select>
+
+          <label for="photo">Upload photo(s) (JPG, PNG, WebP)</label>
+          <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+          <small id="file-name">No file selected</small>
+
+          <div class="btn-row">
+            <button type="button" id="btn-camera">Start Camera</button>
+            <button type="button" id="btn-stop-camera" hidden>Stop Camera</button>
+          </div>
+
+          <label>Try a sample</label>
+          <div id="samples" class="samples"></div>
+
+          <label for="confidence">Confidence threshold <strong id="threshold">25%</strong></label>
+          <input id="confidence" type="range" min="5" max="95" value="25">
+
+          <button type="button" id="detect" class="primary">Detect objects</button>
+          <button type="button" id="btn-download" disabled>Download Annotated Image</button>
+
+          <p id="status" class="status">Loading models…</p>
+          <p id="inference-time" class="meta"></p>
+        </aside>
+
+        <section class="panel viewer-panel">
+          <div class="canvas-wrap">
+            <div id="empty" class="empty">Your photo or camera feed will appear here.</div>
+            <video id="camera-video" autoplay playsinline muted hidden></video>
+            <canvas id="result" hidden></canvas>
+          </div>
+
+          <div class="results-header">
+            <h3>Detections</h3>
+            <span id="count">0 objects</span>
+          </div>
+          <div id="class-counts" class="chip-row"></div>
+          <ul id="list" class="result-list"></ul>
+
+          <!-- Batch results container (Feature 7) -->
+          <div id="batch-results" class="batch-grid"></div>
+
+          <!-- Feedback form (Feature 18) -->
+          <div class="feedback-box">
+            <h4>Report Incorrect Detection</h4>
+            <div class="feedback-row">
+              <select id="feedback-issue">
+                <option value="wrong_label">Wrong label</option>
+                <option value="false_positive">False detection</option>
+                <option value="missed_object">Missed object</option>
+              </select>
+              <input id="feedback-notes" type="text" placeholder="Optional details…">
+              <button type="button" id="btn-feedback">Submit Feedback</button>
+            </div>
+            <small id="feedback-status"></small>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- TAB 3: HISTORY & SEARCH/FILTER -->
+    <section id="tab-history" class="tab-panel">
+      <div class="section-header">
+        <h1>Detection History</h1>
+        <button type="button" id="btn-export-csv">Export CSV</button>
+      </div>
+      <div class="filter-bar">
+        <input id="filter-search" type="text" placeholder="Search label or model…">
+        <select id="filter-model">
+          <option value="">All models</option>
+        </select>
+        <input id="filter-date" type="date">
+        <button type="button" id="btn-refresh-history">Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Model</th><th>Label</th><th>Confidence</th><th>Date &amp; Time</th></tr>
+          </thead>
+          <tbody id="history-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 4: ANALYTICS & MODEL PERFORMANCE -->
+    <section id="tab-analytics" class="tab-panel">
+      <h1>Analytics &amp; Model Performance</h1>
+      <div class="charts-grid">
+        <div class="panel"><h3>Saved Detections by Class</h3><canvas id="chart-classes"></canvas></div>
+        <div class="panel"><h3>Saved Detections by Model</h3><canvas id="chart-models"></canvas></div>
+      </div>
+      <div class="panel" style="margin-top:16px">
+        <h3>Evaluation Metrics (Held-Out Test Set)</h3>
+        <p class="subtitle">Replace the placeholder values below with your actual Midterm Item 18 results.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Model</th><th>Precision</th><th>Recall</th><th>F1-Score</th><th>mAP@0.50</th><th>mAP@0.50-0.95</th></tr>
+            </thead>
+            <tbody id="metrics-body">
+              <tr><td>M1 - Controller</td><td>TBD</td><td>TBD</td><td>TBD</td><td>TBD</td><td>TBD</td></tr>
+              <tr><td>M2 - Hanger</td><td>TBD</td><td>TBD</td><td>TBD</td><td>TBD</td><td>TBD</td></tr>
+              <tr><td>M3 - Can</td><td>TBD</td><td>TBD</td><td>TBD</td><td>TBD</td><td>TBD</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: MODEL INFORMATION -->
+    <section id="tab-models" class="tab-panel">
+      <h1>Model Information</h1>
+      <div class="card-grid" id="model-info-grid"></div>
+    </section>
+
+    <!-- TAB 6: ACCOUNT & USER MANAGEMENT -->
+    <section id="tab-account" class="tab-panel">
+      <h1>Account &amp; Role Management</h1>
+      <div class="panel" id="auth-box">
+        <h3 id="auth-title">Sign in</h3>
+        <div class="auth-form">
+          <input id="auth-email" type="email" placeholder="Email address">
+          <input id="auth-password" type="password" placeholder="Password (min 6 chars)">
+          <div class="btn-row">
+            <button type="button" id="btn-login" class="primary">Log In</button>
+            <button type="button" id="btn-register">Register</button>
+            <button type="button" id="btn-logout" hidden>Log Out</button>
+          </div>
+          <small id="auth-status"></small>
+        </div>
+      </div>
+      <div class="panel" id="admin-box" hidden style="margin-top:16px">
+        <h3>Administrator Panel — Feedback Reports</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Model</th><th>Issue</th><th>Notes</th><th>User</th><th>Date</th></tr></thead>
+            <tbody id="admin-feedback-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <script src="/vendor/ort.wasm.min.js"></script>
+  <script src="/detector.js"></script>
+  <script src="/app.js"></script>
 </body>
 </html>
