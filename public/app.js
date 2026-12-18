@@ -34,6 +34,29 @@ function lock() {
   $("samples").querySelectorAll("button").forEach(b => b.disabled = busy);
 }
 
+function iou(a, b) {
+  const x1 = Math.max(a.left, b.left);
+  const y1 = Math.max(a.top, b.top);
+  const x2 = Math.min(a.right, b.right);
+  const y2 = Math.min(a.bottom, b.bottom);
+  const inter = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
+  if (inter === 0) return 0;
+  const areaA = (a.right - a.left) * (a.bottom - a.top);
+  const areaB = (b.right - b.left) * (b.bottom - b.top);
+  return inter / (areaA + areaB - inter);
+}
+
+function suppressOverlaps(boxes, iouThreshold = 0.45) {
+  const sorted = [...boxes].sort((a, b) => b.score - a.score);
+  const kept = [];
+  for (const box of sorted) {
+    if (!kept.some(k => iou(k, box) > iouThreshold)) {
+      kept.push(box);
+    }
+  }
+  return kept;
+}
+
 function display(boxes) {
   lastBoxes = boxes;
   $("list").replaceChildren();
@@ -198,7 +221,8 @@ async function loopCamera() {
     }
     const dt = (performance.now() - t0).toFixed(1);
     $("inference-time").textContent = `Inference time: ${dt} ms`;
-    display(boxes);
+    const finalBoxes = suppressOverlaps(boxes);
+    display(finalBoxes);
   }
   if (camLoop) requestAnimationFrame(loopCamera);
 }
@@ -218,7 +242,7 @@ $("detect").addEventListener("click", async () => {
       boxes.push(...await Detector.run(photo, model, Number($("confidence").value) / 100));
     }
     const elapsed = (performance.now() - t0).toFixed(1);
-    boxes.sort((a, b) => b.score - a.score);
+    const boxes.sort((a, b) => b.score - a.score);
     display(boxes);
     $("inference-time").textContent = `Inference time: ${elapsed} ms (local browser WASM)`;
     $("status").textContent = boxes.length ? "Detection complete." : "No objects met this threshold.";
