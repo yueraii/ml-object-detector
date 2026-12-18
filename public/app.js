@@ -168,21 +168,28 @@ async function startCamera() {
     $("status").textContent = "Camera access denied or unavailable: " + e.message;
   }
 }
-function stopCamera() {
-  camLoop = false;
-  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-  video.hidden = true;
-  $("btn-camera").hidden = false; $("btn-stop-camera").hidden = true;
-}
+const frameCanvas = document.createElement("canvas");
+const frameCtx = frameCanvas.getContext("2d");
+
 async function loopCamera() {
   if (!camLoop || !stream) return;
-  if (video.readyState >= 2 && models.length) {
-    photo = video;
+  if (video.readyState >= 2 && video.videoWidth > 0 && models.length) {
+    frameCanvas.width = video.videoWidth;
+    frameCanvas.height = video.videoHeight;
+    frameCtx.drawImage(video, 0, 0, frameCanvas.width, frameCanvas.height);
+
+    // Give the offscreen canvas naturalWidth/naturalHeight so detector.js reads it like an <img>
+    frameCanvas.naturalWidth = frameCanvas.width;
+    frameCanvas.naturalHeight = frameCanvas.height;
+    photo = frameCanvas;
+
     const selection = controls.value === "*" ? models : models.filter(m => m.id === controls.value);
     const thr = Number($("confidence").value) / 100;
     const t0 = performance.now();
     const boxes = [];
-    for (const m of selection) boxes.push(...await Detector.run(video, m, thr));
+    for (const m of selection) {
+      boxes.push(...await Detector.run(frameCanvas, m, thr));
+    }
     const dt = (performance.now() - t0).toFixed(1);
     $("inference-time").textContent = `Inference time: ${dt} ms`;
     display(boxes);
