@@ -90,6 +90,17 @@ $("detect").addEventListener("click", async () => {
     }
     boxes.sort((a, b) => b.score - a.score); display(boxes);
     $("status").textContent = boxes.length ? "Detection complete." : "No objects met this threshold.";
+    if (boxes.length) {
+      fetch("/api/detections", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(boxes.map(b => ({
+          model: b.model,
+          label: b.label,
+          confidence: Number(b.score.toFixed(4))
+        })))
+      }).catch(err => console.error("Failed to save detections:", err));
+    }
   } catch (e) {
     $("status").textContent = "Detection failed. Check the model file and runtime in Network. " + e.message;
   } finally { busy = false; lock(); }
