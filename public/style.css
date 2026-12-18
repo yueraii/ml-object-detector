@@ -46,3 +46,5 @@ th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border
 .status { font-weight:500; margin:4px 0 0; }
 .meta { color:var(--muted); font-size:.85rem; margin:0; }
 @media (max-width:860px) { .detector-layout { grid-template-columns:1fr; } }
+@media (max-width:860px) { .detector-layout { grid-template-columns:1fr; } }
+[hidden] { display: none !important; }
