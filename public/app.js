@@ -159,7 +159,7 @@ async function startCamera() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
     video.srcObject = stream;
-    video.hidden = false; preview.hidden = false; $("empty").hidden = true;
+    video.hidden = true; preview.hidden = false; $("empty").hidden = true;
     $("btn-camera").hidden = true; $("btn-stop-camera").hidden = false;
     camLoop = true;
     $("status").textContent = "Live camera active.";
