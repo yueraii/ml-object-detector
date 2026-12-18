@@ -1,0 +1,52 @@
+[
+  {
+    "id": "controller",
+    "title": "Controller",
+    "file": "/models/controller.onnx",
+    "size": 320,
+    "labels": [
+      "Pro controller",
+      "Xbox",
+      "dualshock 4"
+    ]
+  },
+  {
+    "id": "hanger",
+    "title": "Hanger",
+    "file": "/models/hanger.onnx",
+    "size": 320,
+    "labels": [
+      "Hanger-s- - Black",
+      "Hanger-s- - Blue",
+      "Hanger-s- - Brown",
+      "Hanger-s- - Green",
+      "Hanger-s- - Orange",
+      "Hanger-s- - Pink",
+      "Hanger-s- - Red",
+      "Hanger-s- - Silver",
+      "Hanger-s- - White",
+      "Hanger-s- - Yellow",
+      "Hangers-black",
+      "Hangers-blue",
+      "Hangers-brown",
+      "Hangers-green",
+      "Hangers-orange",
+      "Hangers-pink",
+      "Hangers-red",
+      "Hangers-silver",
+      "Hangers-white",
+      "Hangers-yellow",
+      "Mask",
+      "No_Mask"
+    ]
+  },
+  {
+    "id": "can",
+    "title": "Can",
+    "file": "/models/can.onnx",
+    "size": 320,
+    "labels": [
+      "can"
+    ]
+  }
+]
