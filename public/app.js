@@ -168,6 +168,12 @@ async function startCamera() {
     $("status").textContent = "Camera access denied or unavailable: " + e.message;
   }
 }
+function stopCamera() {
+  camLoop = false;
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  video.hidden = true;
+  $("btn-camera").hidden = false; $("btn-stop-camera").hidden = true;
+}
 const frameCanvas = document.createElement("canvas");
 const frameCtx = frameCanvas.getContext("2d");
 
