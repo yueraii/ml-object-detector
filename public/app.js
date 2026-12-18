@@ -57,7 +57,10 @@ function suppressOverlaps(boxes, iouThreshold = 0.45) {
   return kept;
 }
 
+
+
 function display(boxes) {
+  boxes = suppressOverlaps(boxes);
   lastBoxes = boxes;
   $("list").replaceChildren();
   $("class-counts").replaceChildren();
