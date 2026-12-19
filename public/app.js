@@ -1,11 +1,15 @@
 "use strict";
 
+const SUPABASE_URL = "https://kfzjxqizphrzxpiswzwj.supabase.co/";
+const SUPABASE_ANON_KEY = "sb_publishable_LwlgZMYQ-Oaz-QcLjJde4w_HQQaN88L";
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
 const $ = id => document.getElementById(id);
 const controls = $("detector"), picker = $("photo"), preview = $("result"), video = $("camera-video");
 let models = [], photo = null, busy = false, imageTicket = 0;
 let historyData = [], feedbackData = [], lastBoxes = [], stream = null, camLoop = false;
 let classChart = null, modelChart = null;
-let currentUser = JSON.parse(localStorage.getItem("ml_user") || "null");
+let currentUser = null; 
 
 const palette = ["#ffb323","#35dca1","#6cc5ff","#e98cff","#ff8e79"];
 function color(label) {
