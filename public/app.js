@@ -274,13 +274,11 @@ $("btn-feedback").addEventListener("click", async () => {
     notes: $("feedback-notes").value.trim(),
     user_email: currentUser ? currentUser.email : "guest"
   };
-  try {
-    const r = await fetch("/api/feedback", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-    if (!r.ok) throw new Error("Server returned " + r.status);
+ try {
+    const { error } = await supabaseClient
+      .from("feedback")
+      .insert([payload]);
+    if (error) throw error;
     $("feedback-status").textContent = "Feedback saved to Supabase.";
     $("feedback-notes").value = "";
     loadFeedback();
