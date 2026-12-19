@@ -360,39 +360,167 @@ async function loadFeedback() {
   } catch {}
 }
 
-// Lightweight Account & Role UI (Features 2 & 3)
-function updateAuthUI() {
+// ============================================================================
+// REAL SUPABASE AUTH + PROFILE ROLE SYNC + ADMIN PANEL
+// ============================================================================
+
+async function fetchUserProfile(user) {
+  if (!user) return null;
+  const { data, error } = await supabaseClient
+    .from("profiles")
+    .select("id, email, role")
+    .eq("id", user.id)
+    .single();
+
+  if (error || !data) return { id: user.id, email: user.email, role: "user" };
+  return data;
+}
+
+async function updateAuthUI() {
   const isLogged = !!currentUser;
+  const isAdmin = isLogged && currentUser.role === "admin";
+
   $("stat-role").textContent = isLogged ? currentUser.role : "Guest";
   $("btn-login").hidden = $("btn-register").hidden = isLogged;
   $("btn-logout").hidden = !isLogged;
-  $("auth-title").textContent = isLogged ? `Signed in as ${currentUser.email} (${currentUser.role})` : "Sign in";
-  $("admin-box").hidden = !(isLogged && currentUser.role === "admin");
-  if (isLogged && currentUser.role === "admin") loadFeedback();
+  $("auth-title").textContent = isLogged
+    ? `Signed in as ${currentUser.email} (${currentUser.role})`
+    : "Sign in";
+
+  // Strictly show Admin Panel ONLY when logged in AND role === "admin"
+  const adminBox = $("admin-box");
+  if (adminBox) {
+    adminBox.hidden = !isAdmin;
+    adminBox.style.display = isAdmin ? "" : "none";
+  }
+
+  if (isAdmin) {
+    loadFeedback();
+    loadAdminUsers();
+  } else {
+    // Clear sensitive admin rows when logged out or non-admin
+    const tbody = $("admin-users-tbody");
+    if (tbody) tbody.innerHTML = "";
+  }
 }
-$("btn-register").addEventListener("click", () => {
+
+// 1. REGISTER: Creates user in auth.users -> trigger adds them to public.profiles
+$("btn-register").addEventListener("click", async () => {
   const email = $("auth-email").value.trim();
-  const pw = $("auth-password").value;
-  if (!email || pw.length < 6) { $("auth-status").textContent = "Enter a valid email and 6+ char password."; return; }
-  currentUser = { email, role: email.includes("admin") ? "admin" : "user" };
-  localStorage.setItem("ml_user", JSON.stringify(currentUser));
-  $("auth-status").textContent = "Account created and signed in.";
-  updateAuthUI();
+  const password = $("auth-password").value;
+  if (!email || password.length < 6) {
+    $("auth-status").textContent = "Enter a valid email and 6+ char password.";
+    return;
+  }
+
+  $("auth-status").textContent = "Creating account...";
+  const { data, error } = await supabaseClient.auth.signUp({ email, password });
+
+  if (error) {
+    $("auth-status").textContent = `Signup error: ${error.message}`;
+    return;
+  }
+
+  if (data.user) {
+    currentUser = await fetchUserProfile(data.user);
+    $("auth-status").textContent = data.session
+      ? "Account created and signed in!"
+      : "Account created! Check your email to confirm (or disable Confirm Email in Supabase).";
+    updateAuthUI();
+  }
 });
-$("btn-login").addEventListener("click", () => {
+
+// 2. LOGIN: Authenticates with Supabase & reads real role from public.profiles
+$("btn-login").addEventListener("click", async () => {
   const email = $("auth-email").value.trim();
-  if (!email) { $("auth-status").textContent = "Enter your email."; return; }
-  currentUser = { email, role: email.includes("admin") ? "admin" : "user" };
-  localStorage.setItem("ml_user", JSON.stringify(currentUser));
+  const password = $("auth-password").value;
+  if (!email || !password) {
+    $("auth-status").textContent = "Enter your email and password.";
+    return;
+  }
+
+  $("auth-status").textContent = "Signing in...";
+  const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+
+  if (error) {
+    $("auth-status").textContent = `Login error: ${error.message}`;
+    return;
+  }
+
+  currentUser = await fetchUserProfile(data.user);
   $("auth-status").textContent = "Signed in.";
   updateAuthUI();
 });
-$("btn-logout").addEventListener("click", () => {
+
+// 3. LOGOUT
+$("btn-logout").addEventListener("click", async () => {
+  await supabaseClient.auth.signOut();
   currentUser = null;
-  localStorage.removeItem("ml_user");
   $("auth-status").textContent = "Signed out.";
   updateAuthUI();
 });
+
+// 4. RESTORE SESSION ON PAGE REFRESH
+(async () => {
+  const { data } = await supabaseClient.auth.getSession();
+  if (data?.session?.user) {
+    currentUser = await fetchUserProfile(data.session.user);
+  }
+  updateAuthUI();
+})();
+
+// ============================================================================
+// ADMIN PANEL: VIEW ALL REGISTERED USERS & CHANGE ROLES
+// ============================================================================
+async function loadAdminUsers() {
+  const tbody = $("admin-users-tbody");
+  if (!tbody) return;
+
+  const { data: users, error } = await supabaseClient
+    .from("profiles")
+    .select("id, email, role, created_at")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    tbody.innerHTML = `<tr><td colspan="3">Error loading users: ${error.message}</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = (users || []).map((u) => {
+    const nextRole = u.role === "admin" ? "user" : "admin";
+    return `
+      <tr>
+        <td>${u.email}</td>
+        <td><strong>${u.role}</strong></td>
+        <td>
+          <button type="button" onclick="changeUserRole('${u.id}', '${nextRole}')">
+            Make ${nextRole}
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+async function changeUserRole(userId, newRole) {
+  const { error } = await supabaseClient
+    .from("profiles")
+    .update({ role: newRole })
+    .eq("id", userId);
+
+  if (error) {
+    alert(`Could not update role: ${error.message}`);
+    return;
+  }
+
+  // If you changed your own role, update the top UI immediately
+  if (currentUser && currentUser.id === userId) {
+    currentUser.role = newRole;
+    updateAuthUI();
+  } else {
+    loadAdminUsers();
+  }
+}
 
 $("confidence").addEventListener("input", () => { $("threshold").textContent = $("confidence").value + "%"; });
 
